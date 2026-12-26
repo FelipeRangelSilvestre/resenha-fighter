@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Resenha Fighter</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Jogo de luta em pixel art com 30 lutadores da resenha. Sozinho, em dupla, no mesmo teclado ou online.">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<meta name="theme-color" content="#050308">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Resenha">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Resenha Fighter">
+<meta property="og:description" content="Jogo de luta em pixel art com 30 lutadores da resenha. Sozinho, em dupla, no mesmo teclado ou online.">
+<meta property="og:url" content="https://feliperangelsilvestre.github.io/resenha-fighter/">
+<meta property="og:image" content="https://feliperangelsilvestre.github.io/resenha-fighter/icones/capa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/fontes.css">
+<link rel="stylesheet" href="css/jogo.css">
+</head>
+<body>
+<main id="quadro" data-tela="carregando">
+  <canvas id="tela" width="1600" height="900" aria-label="Resenha Fighter, jogo de luta. Use as setas ou WASD para mover e F, G e H para bater."></canvas>
+  <div id="ui"></div>
+  <div id="ferramentas">
+    <button id="bVolta" type="button" aria-label="Voltar"><svg viewBox="0 0 16 16"><path d="M7 3v3h7v4H7v3L2 8z"/></svg></button>
+    <button id="bPausa" type="button" aria-label="Pausar"><svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+    <button id="bSom" type="button" aria-label="Som" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="ondas" d="M11 5h1v6h-1zM13 3h1v10h-1z"/><path class="mudo" d="M11 6l1-1 3 5-1 1zM14 5l1 1-3 5-1-1z"/></svg></button>
+    <button id="bCheia" type="button" aria-label="Tela cheia" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 2h5v2H4v3H2zM9 2h5v5h-2V4H9zM2 9h2v3h3v2H2zM12 9h2v5H9v-2h3z"/></svg></button>
+  </div>
+  <div id="sobre"></div>
+  <div id="cortina"><i></i><i></i></div>
+  <p id="recado" role="status"></p>
+</main>
+<p id="gire">Vire o celular de lado para ver o jogo maior.</p>
+<section id="toque" aria-label="Controles de toque">
+  <div id="direcional"><span id="bolinha"></span></div>
+  <div class="botoes">
+    <button data-acao="ajuda" type="button">Ajuda</button><button data-acao="troca" type="button">Troca</button>
+    <button data-acao="agarra" type="button">Agarra</button><button data-acao="super" type="button">Super</button>
+    <button data-acao="soco" type="button">Soco</button><button data-acao="chute" type="button">Chute</button><button data-acao="magia" type="button">Magia</button>
+  </div>
+</section>
+<!-- dados e regras -->
+<script src="js/sprites.js"></script>
+<script src="js/dados.js"></script>
+<script src="js/falas.js"></script>
+<script src="js/historia.js"></script>
+<script src="js/guarda.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/equipe.js"></script>
+<script src="js/ia.js"></script>
+<!-- som, imagem e telas -->
+<script src="js/som.js"></script>
+<script src="js/cenarios.js"></script>
+<script src="js/desenho.js"></script>
+<script src="js/equipe_desenho.js"></script>
+<script src="js/bases.js"></script>
+<script src="js/finais.js"></script>
+<script src="js/versao.js"></script>
+<script src="js/rede.js"></script>
+<script src="js/entrada.js"></script>
+<script src="js/interface.js"></script>
+<script src="js/telas.js"></script>
+<script src="js/selecao.js"></script>
+<script src="js/combate.js"></script>
+<script src="js/online.js"></script>
+<script src="js/aparelho.js"></script>
+<script src="js/principal.js"></script>
+</body>
+</html>
