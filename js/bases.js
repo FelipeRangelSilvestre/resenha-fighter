@@ -35,7 +35,7 @@ const BASES = {
   barauna:    { anima: [[0, 0, 1, 2, 2, 1, 3], 12] },
   bandoleiro: { anima: [[0, 0, 1, 2, 1, 3], 11], mao: [27, 90], extra: (x, y, l, q) => { const t = q % 210; if (t < 7) { luz(x, y, 46 * (1 - t / 7), '#ffffffcc'); faisca(x, y, 9 - t); } } },
   abneias:    { anima: [[0, 1, 1, 0, 2, 2], 8], mania: 15 },
-  bumbum:     { ritmo: 'pesado' },
+  bumbum:     { anima: [[0, 1, 2, 2, 0, 3, 3], 10], mao: [33, 60], extra: (x, y, l, q) => vapor(x, y, q, '#ffe9d6') },
   tundis:     { anima: [[0, 1, 2, 1, 2, 1, 2, 3, 3], 7], mao: [11, 62], extra: (x, y, l, q, k) => { if (k === 1 || k === 2) { c.fillStyle = '#ffd86a'; c.fillRect(x + Math.sin(q * .8) * 3 | 0, y - 3 | 0, 1, 1); } } },
   vitinho:    { anima: [[0, 1, 2, 1, 0, 1, 2, 1, 3, 3], 7] },
   nadia:      { anima: [[0, 1, 2, 1], 7], mania: 15 },
