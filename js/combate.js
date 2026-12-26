@@ -32,7 +32,7 @@ TELAS.luta = {
   sai() { SINC.sai(); $('quadro').dataset.equipe = ''; SEM_SOM.clear(); calaNarrador(); },
   comeca() { this.falas = []; ui.replaceChildren(); if (this.demo) poe(el('p.aperte.alto', 'DEMONSTRAÇÃO')); if (this.treino) this.montaTreino(); if (PROG.lutas < 3 && !this.demo && !this.treino && !ehToque()) poe(this.guia = el('div.pe.solto.centro.guia', ajuda(...['soco', 'chute', 'magia', 'agarra', 'super'].map(a => [nomeBotao(0, a), NOMES[a].toLowerCase()]))));     // lembrete nas primeiras lutas
     if (luta.times && PROG.equipes < 5 && !ehToque()) { this.guia?.remove(); poe(this.guia = el('div.pe.solto.centro.guia', ajuda(...(luta.regra === 'troca' ? [[nomeBotao(0, 'ajuda'), 'chamar parceiro'], [nomeBotao(0, 'troca'), 'trocar']] : []), ['↓ + ' + nomeBotao(0, 'super'), 'golpe combinado']))); }
-    trocaMusica(this.musica()); $('quadro').dataset.tela = this.demo ? 'demo' : 'combate'; if (ehToque() && !this.demo) ajustaTela(); },
+    trocaMusica(this.musica()); $('quadro').dataset.tela = this.demo ? 'demo' : 'combate'; document.body.classList.toggle('nomes', this.treino); if (ehToque() && !this.demo) { ajustaTela(); botoesVivos(); } },
 
   // ---------------- conversa antes da luta
   montaFala() { $('quadro').dataset.tela = 'conversa'; ui.replaceChildren(this.caixa = el('div.fala', [this.nome = el('b.quem'), this.texto = el('p')]), el('div.pe.solto.canto', ajuda([tOk(), 'avançar'], [tVolta(), 'pular']))); this.mostraFala(); },
@@ -73,7 +73,7 @@ TELAS.luta = {
     if (this.falas.length) return this.passoFala();
     const r = this.cfg.online ? SINC.passo() : passoLuta(this.entradas()); passoParticulas(); if (!this.demo) this.treme();
     if (this.demo && (luta.q > 60 * 26 || r === 'acabou')) return vai('titulo');
-    if (this.treino) this.passoTreino();
+    if (this.treino) this.passoTreino(); if (quadro % 5 === 0 && ehToque() && !this.demo) botoesVivos();
     if (this.guia && (luta.fase === 'luta' && luta.tf > 200 || luta.round > 1)) { this.guia.remove(); this.guia = null; }
     if (luta.fase === 'finaliza' || luta.fase === 'final') trocaMusica('perigo'); else if (luta.fase === 'fim' && luta.placar.some(v => v >= luta.vencer)) trocaMusica(null); else if (!this.demo) trocaMusica(this.cfg.palco);
     if (r === 'acabou' && !this.fim) { this.fim = true; fimDaLuta(this.cfg); }

@@ -155,7 +155,26 @@ function montaToque() {
   addEventListener('pointerdown', e => { usaSom(); if (e.pointerType === 'touch') ligaToque(); }, true);
   if (matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches) ligaToque();
 }
-function ligaToque() { if (!ehToque()) { document.body.classList.add('toque'); ajustaTela(); } }
+function ligaToque() {
+  if (ehToque()) return; document.body.classList.add('toque'); ajustaTela();
+  carrega('botoes').then(i => document.documentElement.style.setProperty('--botoes', `url("${i.src}")`)).catch(() => document.body.classList.add('semarte'));       // sem a imagem, voltam os nomes
+}
+
+// Os botões mostram como está a luta: o super acende quando a barra enche, e o de ajuda tem o rosto de quem vem
+const CARAS = {};
+function caraNoBotao(p) {
+  const k = p.corpo; if (CARAS[k]) return CARAS[k]; const folha = IMG.botoes; if (!folha || !IMG.mini) return '';
+  const t = document.createElement('canvas'), d = t.getContext('2d'), N = t.width = t.height = folha.width / 9; d.imageSmoothingEnabled = false;
+  d.beginPath(); d.arc(N / 2, N / 2, N * .41, 0, 7); d.save(); d.clip(); d.fillStyle = '#17724a'; d.fillRect(0, 0, N, N); d.drawImage(IMG.mini, QUEM[k] * 64 + 2, 6, 60, 60, N * .07, N * .09, N * .86, N * .86); d.restore();
+  for (const q of [7, 8]) d.drawImage(folha, q * N, 0, N, N, 0, 0, N, N); try { return CARAS[k] = `url("${t.toDataURL()}")`; } catch { return ''; }
+}
+function botoesVivos() {
+  const B = botoesVivos.b ||= Object.fromEntries([...document.querySelectorAll('.botoes [data-acao]')].map(b => [b.dataset.acao, b])), f = luta?.p[REDE.on ? REDE.eu : Math.max(0, donoDe('tq'))]; if (!f) return;
+  const marca = (a, c, sim) => { if (B[a].classList.contains(c) !== sim) B[a].classList.toggle(c, sim); }, cheia = f.barra >= BARRA; marca('super', 'quente', cheia); marca('super', 'frio', !cheia);
+  if (!luta.times || luta.regra !== 'troca') return;
+  const banco = noBanco(f), vem = banco.find(p => !p.recarga), quem = vem || parceiros(f)[0]; marca('ajuda', 'frio', !vem); marca('troca', 'frio', !banco.length || luta.times[f.k].troca > 0);
+  const cara = quem ? caraNoBotao(quem) : ''; if (B.ajuda.cara !== cara) { B.ajuda.cara = cara; B.ajuda.style.background = cara && cara + ' 0 0/100%'; }
+}
 // tamanho, transparência e lado dos botões, do jeito que a pessoa escolheu
 function ajustaToque() {
   const t = OPC.toque, s = document.getElementById('toque'); s.style.setProperty('--tq', [.8, 1, 1.2, 1.4][t.tam] ?? 1); s.style.opacity = [.35, .6, 1][t.alfa] ?? 1; s.classList.toggle('trocado', !!t.troca);

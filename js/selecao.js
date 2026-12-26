@@ -2,25 +2,28 @@
 //  ESCOLHA: montar a equipe e escolher os lutadores.
 //  A grade de retratos se arruma sozinha quando entra gente nova.
 // =====================================================================
-const TOTAL = NORMAIS.length;
+const TOTAL = NORMAIS.length, DADO = -2;                                          // DADO: quadro que sorteia um lutador
 
 // Testa várias quantidades de colunas e linhas e fica com a que deixa os retratos maiores.
-// O secreto fica sempre no meio da última linha, que não pode encostar nos quadrinhos de poderes
+// O secreto fica sempre no meio da última linha, com um dado em cada ponta. Ela não pode encostar nos quadrinhos de poderes
 const GRADE = (() => {
   const VAO = 3, topo = 20, larg = 206, alt = 143, PROP = 78 / 64; let melhor;                       // PROP: os retratos têm 64x78, então nada é cortado
   for (let col = 4; col < 10; col++) for (let lin = 2; lin < 5; lin++) for (const vaga of [0, 1]) {
-    const ultima = TOTAL + vaga - (lin - 1) * col + 1; if (ultima < 1 || ultima > col || ultima % 2 === 0) continue;
+    const ultima = TOTAL + vaga - (lin - 1) * col + 3; if (ultima < 3 || ultima > col || ultima % 2 === 0) continue;
     const w = Math.floor(2 * Math.min((larg + VAO) / col - VAO, ((alt + VAO) / lin - VAO) / PROP)) / 2; if (ultima * (w + VAO) > 152) continue;
     if (!melhor || w - vaga * .5 > melhor.nota) melhor = { nota: w - vaga * .5, col, lin, ultima, w, h: Math.round(w * PROP), VAO, topo };
   }
   return melhor;
 })();
-const CELULAS = [];                                                               // { n, x, y (canto), lin }. n = -1: vaga para quem ainda vai chegar
+const CELULAS = [];                                                               // { n, x, y (canto), lin }. n = -1: vaga para quem ainda vai chegar. n = DADO: sorteio
 for (let lin = 0, k = 0; lin < GRADE.lin; lin++) {
   const { w, h, VAO, topo } = GRADE, fim = lin === GRADE.lin - 1, q = fim ? GRADE.ultima : GRADE.col;
-  for (let i = 0; i < q; i++) CELULAS.push({ n: fim && i === q >> 1 ? SECRETO : k < TOTAL ? NORMAIS[k++] : -1, lin, x: L / 2 - (q * (w + VAO) - VAO) / 2 + i * (w + VAO), y: topo + lin * (h + VAO) });
+  for (let i = 0; i < q; i++) CELULAS.push({ n: fim && i === q >> 1 ? SECRETO : fim && (i === 0 || i === q - 1) ? DADO : k < TOTAL ? NORMAIS[k++] : -1, lin, x: L / 2 - (q * (w + VAO) - VAO) / 2 + i * (w + VAO), y: topo + lin * (h + VAO) });
 }
 const celulaDe = n => CELULAS.findIndex(C => C.n === n);
+const CURINGA = { id: '', nome: 'SORTEIO', apelido: 'QUEM SERÁ?', cor: '#ffc84a' };                       // no lugar dos dados do lutador quando o cursor está no dado
+// o dado de sprites/botoes.png, com k = quadro (0 parado, os outros rolando) e t = tamanho na tela
+function desenhaDado(x, y, t, k = 0) { const F = IMG.botoes; if (!F) return texto('?', x + .5, y - t * .3, '#ffffff', 'center', t * .6); const p = F.width / 432; c.drawImage(F, (168 + (k & 3) * 40) * p, 48 * p, 40 * p, 40 * p, x - t / 2, y - t / 2, t, t); }
 // retrato inteiro da seleção, com o fundo na cor do lutador
 function retrato(n, x, y, w, h) {
   c.fillStyle = '#2b3440'; c.fillRect(x, y, w, h); c.fillStyle = '#1a2028'; c.fillRect(x, y + h / 2, w, h / 2); c.save(); c.globalAlpha *= .26; c.fillStyle = ELENCO[n].cor; c.fillRect(x, y, w, h); c.restore();
@@ -120,36 +123,37 @@ TELAS.equipes = {
 // ---------------------------------------------------------------- escolha dos lutadores
 // Sem equipe é a mesma tela com time de um. eq[lado] = quem já foi confirmado
 TELAS.selecao = {
-  musica: 'selecao', c: [celulaDe(NORMAIS[0]), celulaDe(NORMAIS[1])], s: [0, 0], tp: [0, 0], cp: [-1, -1],
+  musica: 'selecao', c: [celulaDe(NORMAIS[0]), celulaDe(NORMAIS[1])], s: [0, 0], tp: [0, 0], cp: [-1, -1], gira: [null, null], doDado: [-1, -1],          // gira = sorteio acontecendo, doDado = de qual dado veio o escolhido
   entra({ modo, time, online }) {
     this.modo = modo; this.time = time; this.online = online; this.tam = time ? time.tam : 1; this.eq = [[], []]; this.sorteia = ['sorteio', 'treino'].includes(time?.rival); this.ts = 0;
-    doisJog = modo === 'dois'; this.dois = modo !== 'torneio' && modo !== 'sobrevivencia'; this.etapa = [0, 0]; this.t = 0; this.erro = 0; this.s = [0, 0];
-    carrega('golpes').catch(() => {}); for (const n of NORMAIS) carrega('g_' + arquivo(ELENCO[n].id, 0)).catch(() => {}); if (PROG.secreto) carregaLutador(SECRETO, 0).catch(() => {});
+    doisJog = modo === 'dois'; this.dois = modo !== 'torneio' && modo !== 'sobrevivencia'; this.etapa = [0, 0]; this.t = 0; this.erro = 0; this.s = [0, 0]; this.gira = [null, null]; this.doDado = [-1, -1];
+    carrega('golpes').catch(() => {}); carrega('botoes').catch(() => {}); for (const n of NORMAIS) carrega('g_' + arquivo(ELENCO[n].id, 0)).catch(() => {}); if (PROG.secreto) carregaLutador(SECRETO, 0).catch(() => {});
     poe(this.dica = el('div.pe.solto.centro')); this.explica(); if (online) { if (REDE.guardado) this.recebe(REDE.guardado); REDE.guardado = null; this.mostraAoRival(); }
   },
   // online: cada lado mexe só no seu lutador e conta para o outro como ficou
   mostraAoRival() { const q = REDE.eu; REDE.diz({ t: 'sel', c: this.c[q], s: this.s[q], e: this.etapa[q], eq: this.eq[q] }); },
   recebe(m) {
-    const q = 1 - REDE.eu, n = CELULAS[m.c]?.n; if (!(n >= 0) || !Array.isArray(m.eq) || m.eq.length > this.tam) return; const som = m.e !== this.etapa[q] || m.eq.length !== this.eq[q].length ? 'escolhe' : m.c !== this.c[q] || m.s !== this.s[q] ? 'mexe' : '';
-    this.c[q] = m.c; this.s[q] = limita(m.s | 0, 0, SKINS[ELENCO[n].id].length - 1); this.etapa[q] = limita(m.e | 0, 0, 2); this.eq[q] = m.eq.filter(x => ELENCO[x?.n]).map(x => ({ n: x.n, skin: limita(x.skin | 0, 0, SKINS[ELENCO[x.n].id].length - 1) })); if (som) toca(som); if (this.s[q] || ELENCO[n].secreto) carregaLutador(n, this.s[q]).catch(() => {});
+    const q = 1 - REDE.eu, n = CELULAS[m.c]?.n, dado = n === DADO; if (!(n >= 0 || dado) || !Array.isArray(m.eq) || m.eq.length > this.tam) return; const som = m.e !== this.etapa[q] || m.eq.length !== this.eq[q].length ? 'escolhe' : m.c !== this.c[q] || m.s !== this.s[q] ? 'mexe' : '';
+    this.c[q] = m.c; this.s[q] = dado ? 0 : limita(m.s | 0, 0, SKINS[ELENCO[n].id].length - 1); this.etapa[q] = limita(m.e | 0, 0, dado && m.eq.length < this.tam ? 0 : 2); this.eq[q] = m.eq.filter(x => ELENCO[x?.n]).map(x => ({ n: x.n, skin: limita(x.skin | 0, 0, SKINS[ELENCO[x.n].id].length - 1) })); if (som) toca(som); if (!dado && (this.s[q] || ELENCO[n].secreto)) carregaLutador(n, this.s[q]).catch(() => {});
     if (this.etapa[0] === 2 && this.etapa[1] === 2) setTimeout(() => this.pronto(), 420);
   },
   mostra2() { return this.dois && (this.modo === 'dois' || this.etapa[0] === 2); },                          // o segundo só aparece na vez dele
   // quem está escolhendo com este controle? sozinho, a mesma pessoa escolhe os dois
   quem(j) { return this.modo === 'dois' ? j : this.etapa[0] < 2 ? 0 : 1; },
-  explica() { if (this.sorteia && this.etapa[0] === 2) return this.dica.replaceChildren(); const j = this.online ? REDE.eu : this.modo === 'dois' ? 0 : this.quem(0), e = this.etapa[j]; this.dica.replaceChildren(e === 1 ? ajuda(['Setas', 'trocar a roupa'], [tOk(), 'confirmar'], [tVolta(), 'voltar']) : ajuda(['Setas', 'escolher'], [tOk(), 'confirmar'], [tVolta(), 'voltar'])); },
+  explica() { if (this.sorteia && this.etapa[0] === 2) return this.dica.replaceChildren(); const j = this.online ? REDE.eu : this.modo === 'dois' ? 0 : this.quem(0), e = this.etapa[j]; this.dica.replaceChildren(e === 1 ? ajuda(['Setas', 'trocar a roupa'], [tOk(), 'confirmar'], [tVolta(), this.doDado[j] < 0 ? 'voltar' : 'sortear outro']) : ajuda(['Setas', 'escolher'], [tOk(), this.noDado(j) ? 'sortear' : 'confirmar'], [tVolta(), 'voltar'])); },
+  noDado(q) { return CELULAS[this.c[q]].n === DADO; },
   // vizinho na grade. xAntes lembra a coluna, para descer e subir voltar ao mesmo lugar
   vizinho(k, a) {
-    const C = CELULAS[k], R = GRADE.lin, linha = l => CELULAS.map((D, i) => ({ ...D, i })).filter(D => D.lin === l && D.n >= 0);
+    const C = CELULAS[k], R = GRADE.lin, linha = l => CELULAS.map((D, i) => ({ ...D, i })).filter(D => D.lin === l && D.n !== -1);
     if (a === 'esq' || a === 'dir') { const l = linha(C.lin), i = l.findIndex(D => D.i === k); this.xAntes = undefined; return l[gira(i, a === 'dir' ? 1 : -1, l.length)].i; }
     const x = this.xAntes ??= C.x + .1; return linha(gira(C.lin, a === 'baixo' ? 1 : -1, R)).reduce((m, D) => Math.abs(D.x - x) < Math.abs(m.x - x) ? D : m).i;
   },
   tecla(a, j = 0) { this.mexe(a, j); if (this.online && REDE.on) this.mostraAoRival(); },
   mexe(a, j) {
     if (a === 'volta' || a === 'pausa') return this.volta(j);
-    const q = this.quem(j); if (this.etapa[q] === 2 || this.sorteia && q === 1) return;
+    const q = this.quem(j); if (this.etapa[q] === 2 || this.gira[q] || this.sorteia && q === 1) return;
     if (this.etapa[q] === 0) {
-      if (['esq', 'dir', 'cima', 'baixo'].includes(a)) { const n = this.vizinho(this.c[q], a); if (n !== this.c[q]) { this.c[q] = n; this.s[q] = 0; toca('mexe'); } }
+      if (['esq', 'dir', 'cima', 'baixo'].includes(a)) { const n = this.vizinho(this.c[q], a); if (n !== this.c[q]) { const era = this.noDado(q); this.c[q] = n; this.s[q] = 0; toca('mexe'); if (era !== this.noDado(q)) this.explica(); } }
       if (a === 'ok' || a === 'soco') this.confirma(q);
     } else {
       const n = CELULAS[this.c[q]].n, qt = SKINS[ELENCO[n].id].length;
@@ -158,18 +162,31 @@ TELAS.selecao = {
     }
   },
   noTime(q, n) { return this.eq[q].some(m => m.n === n); },
+  // sorteio: o cursor pula de retrato em retrato, cada vez mais devagar, até parar em quem saiu
+  rola(q) {
+    const livres = CELULAS.map((C, k) => k).filter(k => CELULAS[k].n >= 0 && liberado(CELULAS[k].n) && !this.noTime(q, CELULAS[k].n)), k = sorteio(livres), s = Math.random() * 3 | 0;
+    this.doDado[q] = this.c[q]; this.xAntes = undefined; this.gira[q] = { livres, k, s, t: 0, espera: 0, n: 0, pulos: OPC.calmo ? 0 : 10 }; toca('escolhe'); carregaLutador(CELULAS[k].n, s).catch(() => {});
+  },
+  passoDado(q) {
+    const G = this.gira[q]; if (G.t++ < G.espera) return; G.t = 0;
+    if (G.n++ < G.pulos) { let k; do k = sorteio(G.livres); while (k === this.c[q] && G.livres.length > 1); this.c[q] = k; G.espera = 2 + (G.n * G.n * .1 | 0); toca('mexe'); }
+    else { this.gira[q] = null; this.c[q] = G.k; this.s[q] = G.s; this.escolhido(q); }
+    if (this.online && REDE.on) this.mostraAoRival();
+  },
+  // saiu do retrato para a roupa
+  escolhido(q) { const { nome, id } = ELENCO[CELULAS[this.c[q]].n]; this.etapa[q] = 1; toca('escolhe'); narra(nome.toLowerCase()); for (const k of [1, 2]) carrega('g_' + arquivo(id, k)).catch(() => {}); this.explica(); },
   confirma(q) {
-    const n = CELULAS[this.c[q]].n;
-    if (this.etapa[q] === 0) { if (n < 0 || !liberado(n) || this.noTime(q, n)) { this.erro = 24; return toca('erro'); } this.etapa[q] = 1; toca('escolhe'); narra(ELENCO[n].nome.toLowerCase()); for (const k of [1, 2]) carrega('g_' + arquivo(ELENCO[n].id, k)).catch(() => {}); return this.explica(); }
+    const n = CELULAS[this.c[q]].n; if (this.gira[q]) return; if (n === DADO && this.etapa[q] === 0) return this.rola(q);
+    if (this.etapa[q] === 0) { if (n < 0 || !liberado(n) || this.noTime(q, n)) { this.erro = 24; return toca('erro'); } this.doDado[q] = -1; return this.escolhido(q); }
     if (!skinLiberada(n, this.s[q])) { this.erro = 24; return toca('erro'); }
-    this.eq[q].push({ n, skin: this.s[q] }); const cheio = this.eq[q].length === this.tam; this.etapa[q] = cheio ? 2 : 0; toca('ok'); this.explica();
+    this.eq[q].push({ n, skin: this.s[q] }); const cheio = this.eq[q].length === this.tam; this.etapa[q] = cheio ? 2 : 0; if (!cheio && this.doDado[q] >= 0) { this.c[q] = this.doDado[q]; this.s[q] = 0; } toca('ok'); this.explica();       // no time, o cursor volta para o dado
     if (cheio && this.time) toca('forte');
     if (this.etapa[0] === 2 && (!this.dois || this.etapa[1] === 2)) setTimeout(() => this.pronto(), 420);
   },
   // desfaz um passo: roupa, lutador anterior do time, ou volta de tela
   volta(j) {
-    if (this.sorteia && this.etapa[0] === 2) return; const q = this.modo === 'dois' ? j : this.etapa[0] === 2 && (this.etapa[1] || this.eq[1].length) ? 1 : 0; toca('volta');
-    if (this.etapa[q] === 1) this.etapa[q] = 0; else if (this.eq[q].length) { const m = this.eq[q].pop(); this.c[q] = celulaDe(m.n); this.s[q] = m.skin; this.etapa[q] = 1; } else if (this.online) return saiDaSala(); else return vai(this.time ? 'equipes' : 'menu');
+    if (this.sorteia && this.etapa[0] === 2) return; const q = this.modo === 'dois' ? j : this.etapa[0] === 2 && (this.etapa[1] || this.gira[1] || this.eq[1].length) ? 1 : 0; toca('volta');
+    if (this.gira[q] || this.etapa[q] === 1) { this.gira[q] = null; this.etapa[q] = 0; if (this.doDado[q] >= 0) { this.c[q] = this.doDado[q]; this.s[q] = 0; } } else if (this.eq[q].length) { const m = this.eq[q].pop(); this.doDado[q] = -1; this.c[q] = celulaDe(m.n); this.s[q] = m.skin; this.etapa[q] = 1; } else if (this.online) return saiDaSala(); else return vai(this.time ? 'equipes' : 'menu');
     this.explica();
   },
   pronto() {
@@ -190,7 +207,7 @@ TELAS.selecao = {
   },
   passo() {
     this.t++; if (this.erro) this.erro--; if (this.sorteia && this.etapa[0] === 2 && this.etapa[1] < 2) this.passoSorteio();
-    for (const q of [0, 1]) { if (this.cp[q] !== this.c[q]) { this.cp[q] = this.c[q]; this.tp[q] = 0; } else if (this.tp[q] >= 0) this.tp[q]++; }       // cada poder fica aceso um tempinho
+    for (const q of [0, 1]) { if (this.gira[q]) this.passoDado(q); if (this.cp[q] !== this.c[q]) { this.cp[q] = this.c[q]; this.tp[q] = 0; } else if (this.tp[q] >= 0) this.tp[q]++; }       // cada poder fica aceso um tempinho
   },
   poder(q) { const t = this.tp[q]; return t < 0 ? -t - 1 : (t / 100 | 0) % 4; },
   vaga(q, k) { return { x: q ? L - 27 : 7, y: 34 + k * 28, w: 20, h: 24 }; },                                  // quadro do lutador k do time q, na borda da tela
@@ -199,17 +216,21 @@ TELAS.selecao = {
     if (this.online) { const antes = JSON.stringify([this.c, this.s, this.etapa, this.eq]); this.clica(x, y, tipo); if (antes !== JSON.stringify([this.c, this.s, this.etapa, this.eq])) this.mostraAoRival(); } else this.clica(x, y, tipo);
   },
   clica(x, y, tipo) {
-    const q = this.online ? REDE.eu : this.modo === 'dois' ? (this.etapa[0] < 2 ? 0 : 1) : this.quem(0), k = CELULAS.findIndex(C => C.n >= 0 && x >= C.x - 1.5 && x < C.x + GRADE.w + 1.5 && y >= C.y - 1.5 && y < C.y + GRADE.h + 1.5); if (this.sorteia && q === 1) return;
-    if (this.etapa[q] === 0 && k >= 0) { this.xAntes = undefined; if (this.c[q] !== k) { this.c[q] = k; this.s[q] = 0; toca('mexe'); if (tipo === 'clica' && ehToque()) return; } if (tipo === 'clica') this.confirma(q); }
-    else if (this.etapa[q] === 1 && tipo === 'clica') { const bx = q ? 334 : 66; if (y > 176 && y < 206 && Math.abs(x - bx) < 66) { if (x < bx - 30) this.tecla('esq', q); else if (x > bx + 30) this.tecla('dir', q); else this.confirma(q); } else if (k >= 0) { this.etapa[q] = 0; this.explica(); this.ponteiro(x, y, 'move'); } else if (Math.abs(x - bx) < 66) this.confirma(q); }
+    const q = this.online ? REDE.eu : this.modo === 'dois' ? (this.etapa[0] < 2 ? 0 : 1) : this.quem(0), k = CELULAS.findIndex(C => C.n !== -1 && x >= C.x - 1.5 && x < C.x + GRADE.w + 1.5 && y >= C.y - 1.5 && y < C.y + GRADE.h + 1.5); if (this.sorteia && q === 1 || this.gira[q]) return;
+    if (this.etapa[q] === 0 && k >= 0) { this.xAntes = undefined; if (this.c[q] !== k) { const era = this.noDado(q); this.c[q] = k; this.s[q] = 0; toca('mexe'); if (era !== this.noDado(q)) this.explica(); if (tipo === 'clica' && ehToque() && !this.noDado(q)) return; } if (tipo === 'clica') this.confirma(q); }
+    else if (this.etapa[q] === 1 && tipo === 'clica') { const bx = q ? 334 : 66; if (y > 176 && y < 206 && Math.abs(x - bx) < 66) { if (x < bx - 30) this.tecla('esq', q); else if (x > bx + 30) this.tecla('dir', q); else this.confirma(q); } else if (k >= 0) { this.etapa[q] = 0; if (CELULAS[k].n === DADO) { this.c[q] = k; this.explica(); return this.rola(q); } this.ponteiro(x, y, 'move'); this.explica(); } else if (Math.abs(x - bx) < 66) this.confirma(q); }
   },
 
   // ---------------- desenho
   celula(C, k, esc = 1, q) {
-    const trava = C.n >= 0 && !liberado(C.n), secreto = C.n === SECRETO, w = GRADE.w * esc, h = GRADE.h * esc, treme = this.erro && (trava || q !== undefined) ? (this.erro % 4 < 2 ? 1.5 : -1.5) : 0, x = C.x + (GRADE.w - w) / 2 + treme, y = C.y + (GRADE.h - h) / 2;
+    const trava = C.n >= 0 && !liberado(C.n), dado = C.n === DADO, secreto = C.n === SECRETO, w = GRADE.w * esc, h = GRADE.h * esc, treme = this.erro && (trava || q !== undefined) ? (this.erro % 4 < 2 ? 1.5 : -1.5) : 0, x = C.x + (GRADE.w - w) / 2 + treme, y = C.y + (GRADE.h - h) / 2;
     const d = [0, 1].find(p => (this.modo === 'dois' || p === this.quem(0)) && this.etapa[p] === 0 && this.noTime(p, C.n)), verde = C.n >= 0 && this.ligados !== undefined && this.turma(this.ligados, C.n);
-    moldura(x, y, w, h, C.n < 0 ? '#3a3140' : verde ? (quadro % 40 < 24 ? '#5affa8' : '#c8ffe4') : secreto ? '#8a3cf0' : '#b8923e', verde ? 1.5 : 1);
-    if (C.n < 0) { c.fillStyle = '#120e18'; c.fillRect(x, y, w, h); texto('?', x + w / 2 + .5, y + h / 2 - 5, '#4a4056', 'center', 10); }
+    moldura(x, y, w, h, dado ? (quadro % 60 < 30 ? '#ffd86a' : '#e0a83a') : C.n < 0 ? '#3a3140' : verde ? (quadro % 40 < 24 ? '#5affa8' : '#c8ffe4') : secreto ? '#8a3cf0' : '#b8923e', verde ? 1.5 : 1);
+    if (dado) {
+      const rola = [0, 1].some(p => this.gira[p] && this.doDado[p] === k), on = q !== undefined, pula = rola ? Math.abs(Math.sin(quadro * .5)) * 3 : on ? Math.abs(Math.sin(quadro * .12)) * 1.4 : 0;
+      c.fillStyle = '#5a1420'; c.fillRect(x, y, w, h); c.fillStyle = '#3a0c18'; c.fillRect(x, y + h * .5, w, h * .5); c.fillStyle = '#00000055'; c.fillRect(x + w * .2, y + h * .87, w * .6, h * .05); desenhaDado(x + w / 2, y + h * .5 - pula, Math.min(w, h) * .98, rola ? quadro / 3 | 0 : 0);
+    }
+    else if (C.n < 0) { c.fillStyle = '#120e18'; c.fillRect(x, y, w, h); texto('?', x + w / 2 + .5, y + h / 2 - 5, '#4a4056', 'center', 10); }
     else if (trava) { c.fillStyle = '#120a20'; c.fillRect(x, y, w, h); cadeado(x + w / 2, y + h * .42); texto('?', x + w / 2 + .5, y + h * .74, quadro % 80 < 40 ? '#b45cff' : '#6a3aa8', 'center', 7); }
     else retrato(C.n, x, y, w, h);
     if (d !== undefined) { c.fillStyle = '#0a0610b8'; c.fillRect(x, y, w, h); texto(String(this.eq[d].findIndex(m => m.n === C.n) + 1), x + w / 2 + 1, y + h / 2 - 7, d ? '#6fd0ff' : '#ff9a4a', 'center', 14); }
@@ -233,15 +254,16 @@ TELAS.selecao = {
     }
     // dica embaixo da grade: quem combina com quem já foi escolhido
     const q = this.modo === 'dois' ? [0, 1].find(p => this.eq[p].length && this.etapa[p] === 0) : this.quem(0); if (q === undefined || !this.eq[q].length || this.etapa[q] === 2 || this.sorteia && q) return;
-    const n = CELULAS[this.c[q]].n, l = liberado(n) && !this.noTime(q, n) && this.laco(q, n), T = this.turma(q, n); if (l || CELULAS.some(C => C.n >= 0 && this.turma(q, C.n))) { const s = l || 'VERDE: MESMA TURMA DO SEU TIME'; texto(s, L / 2, 165, T ? '#7dffb8' : l ? '#ffe27a' : '#a89878', 'center', Math.min(l ? 5 : 4.5, 180 / s.length)); }
+    const n = CELULAS[this.c[q]].n, l = n >= 0 && liberado(n) && !this.noTime(q, n) && this.laco(q, n), T = n >= 0 && this.turma(q, n); if (l || CELULAS.some(C => C.n >= 0 && this.turma(q, C.n))) { const s = l || 'VERDE: MESMA TURMA DO SEU TIME'; texto(s, L / 2, 165, T ? '#7dffb8' : l ? '#ffe27a' : '#a89878', 'center', Math.min(l ? 5 : 4.5, 180 / s.length)); }
   },
   desenha() {
-    const F = q => ELENCO[CELULAS[this.c[q]].n], lado = this.time ? 8 : 0; fundoMenu('#b8923e', '#0e0b12');
+    const F = q => ELENCO[CELULAS[this.c[q]].n] || CURINGA, livre = n => n >= 0 && liberado(n), lado = this.time ? 8 : 0; fundoMenu('#b8923e', '#0e0b12');
     c.save(); c.strokeStyle = '#8a6a2a55'; c.lineWidth = 1; for (const r of [96, 101]) { c.beginPath(); c.arc(L / 2, 92, r, 0, 7); c.stroke(); } for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12 + quadro * .0012; c.beginPath(); c.moveTo(L / 2 + Math.cos(a) * 101, 92 + Math.sin(a) * 101); c.lineTo(L / 2 + Math.cos(a) * (k % 2 ? 106 : 113), 92 + Math.sin(a) * (k % 2 ? 106 : 113)); c.stroke(); } c.restore();
     for (const q of [1, 0]) {                                                      // figuras grandes dos lados
       const n = CELULAS[this.c[q]].n, x = q ? 348 - lado : 52 + lado, d = q ? -1 : 1, some = q && !this.mostra2(), chega = seda((this.tp[q] < 0 ? 99 : this.tp[q]) / 10);
       luz(x, 120, 90, some ? '#b8923e33' : F(q).cor + '44');
       if (some) { const s = NORMAIS[(quadro / 45 | 0) % TOTAL]; figura(ELENCO[s].id, 0, x, 212, .5, d, { cor: '#1d1922' }); texto('?', x, 86, '#b8923e', 'center', 32); }
+      else if (n === DADO) { figura(ELENCO[NORMAIS[(quadro / 8 | 0) * 7 % TOTAL]].id, 0, x, 212, .5, d, { cor: '#241a10' }); desenhaDado(x, 92 - Math.abs(Math.sin(quadro * .07)) * 6, 40, quadro / 26 | 0); }
       else if (!liberado(n)) { figura(ELENCO[NORMAIS[(quadro / 20 | 0) % TOTAL]].id, 0, x, 212, .5, d, { cor: '#160b26' }); texto('?', x, 86, '#8a3cf0', 'center', 32); }
       else figura(corpoDe(n), this.s[q], x - d * (1 - chega) * 16, 212 + (this.etapa[q] === 2 ? 0 : Math.sin(quadro * .05 + q) * 1), .5, d, { alfa: .35 + .65 * chega });
     }
@@ -259,11 +281,12 @@ TELAS.selecao = {
       const px = C.x + GRADE.w / 2 + (junto ? (q ? 9 : -9) : 0), py = this.time && C.lin === GRADE.lin - 1 ? y : y + h, eh = this.modo === 'dois' || q === 0; c.fillStyle = '#08060c'; c.beginPath(); c.moveTo(px, py - 8); c.lineTo(px + 9, py); c.lineTo(px, py + 8); c.lineTo(px - 9, py); c.fill(); c.fillStyle = q ? '#2f7fd0' : '#d9641e'; c.beginPath(); c.moveTo(px, py - 6.5); c.lineTo(px + 7.5, py); c.lineTo(px, py + 6.5); c.lineTo(px - 7.5, py); c.fill(); texto(this.online && q === REDE.eu ? 'EU' : eh ? 'P' + (q + 1) : 'CPU', px + .5, py - 2.5, '#ffffff', 'center', eh ? 5 : 3.5);
     }
     if (this.time) this.desenhaTimes();
-    ['FORÇA', 'VELOC.', 'DEFESA', 'ALCANCE'].forEach((s, k) => { const y = 171 + k * 8; texto(s, L / 2, y, '#d8c8a0', 'center', 5); for (const q of this.mostra2() ? [0, 1] : [0]) { const n = CELULAS[this.c[q]].n, v = !liberado(n) ? 0 : ATRIBUTOS[n] ? ATRIBUTOS[n][k] * 40 : 26 + Math.sin(quadro * .1 + k) * 12, x = q ? L / 2 + 23 : L / 2 - 23; c.fillStyle = '#08060c'; c.fillRect(q ? x - .5 : x - 40.5, y - .5, 41, 6); c.fillStyle = q ? '#2f7fd0' : '#d9641e'; c.fillRect(q ? x : x - v, y, v, 5); c.fillStyle = '#ffffff40'; c.fillRect(q ? x : x - v, y, v, 1); } });
+    ['FORÇA', 'VELOC.', 'DEFESA', 'ALCANCE'].forEach((s, k) => { const y = 171 + k * 8; texto(s, L / 2, y, '#d8c8a0', 'center', 5); for (const q of this.mostra2() ? [0, 1] : [0]) { const n = CELULAS[this.c[q]].n, v = n === DADO ? 22 + Math.sin(quadro * .13 + k * 2.1 + q) * 14 : !liberado(n) ? 0 : ATRIBUTOS[n] ? ATRIBUTOS[n][k] * 40 : 26 + Math.sin(quadro * .1 + k) * 12, x = q ? L / 2 + 23 : L / 2 - 23; c.fillStyle = '#08060c'; c.fillRect(q ? x - .5 : x - 40.5, y - .5, 41, 6); c.fillStyle = q ? '#2f7fd0' : '#d9641e'; c.fillRect(q ? x : x - v, y, v, 5); c.fillStyle = '#ffffff40'; c.fillRect(q ? x : x - v, y, v, 1); } });
     for (const q of [0, 1]) {                                                        // nome, golpes e roupa
-      const n = CELULAS[this.c[q]].n, f = ELENCO[n], x = q ? L - 8 : 8, al = q ? 'right' : 'left', bx = q ? 334 : 66; if (q && !this.mostra2()) { texto(this.time ? 'TIME RIVAL' : 'ADVERSÁRIO', x, 170, '#b8923e', al, 7); continue; }
-      const ok = liberado(n), p = this.poder(q); if (ok) quadrinhos(n, q, p); texto(ok ? f.apelido : '???', x, 165, '#ffcf7a', al, 5); texto(ok ? f.nome : '???', x, 172, '#ffffff', al, f.nome.length > 8 ? 9 : 11);
+      const n = CELULAS[this.c[q]].n, f = F(q), x = q ? L - 8 : 8, al = q ? 'right' : 'left', bx = q ? 334 : 66; if (q && !this.mostra2()) { texto(this.time ? 'TIME RIVAL' : 'ADVERSÁRIO', x, 170, '#b8923e', al, 7); continue; }
+      const ok = livre(n), dado = n === DADO, p = this.poder(q); if (ok) quadrinhos(n, q, p); texto(ok || dado ? f.apelido : '???', x, 165, '#ffcf7a', al, 5); texto(ok || dado ? f.nome : '???', x, 172, '#ffffff', al, f.nome.length > 8 ? 9 : 11);
       if (this.etapa[q] >= 1 && !(this.sorteia && q)) { const nome = SKINS[f.id][this.s[q]], lib = skinLiberada(n, this.s[q]) || this.online && q !== REDE.eu; c.fillStyle = '#08060c'; c.fillRect(bx - 60, 184, 120, 15); c.fillStyle = this.etapa[q] === 2 ? '#3a7a3a' : lib ? '#6a4a16' : '#5a1a22'; c.fillRect(bx - 59, 185, 118, 13); texto(lib ? nome.toUpperCase() : 'ZERE COM ELE', bx, 189, lib ? '#ffffff' : '#ff9a8a', 'center', nome.length > 15 ? 4.5 : 5); if (this.etapa[q] === 1) { const o = quadro % 30 < 15 ? 1 : 0; texto('<', bx - 53 - o, 188, '#ffd24a', 'center', 7); texto('>', bx + 53 + o, 188, '#ffd24a', 'center', 7); } if (!lib && this.s[q] === 3) cadeado(bx - 44, 191); }
+      else if (dado) { texto('O DADO ESCOLHE', x, 185.5, '#ffd24a', al, 4.5); texto('LUTADOR E ROUPA', x, 192, '#ffffff', al, 6); }
       else if (ok) { const s = nomeDoPoder(f, p); texto(PODERES[p][1], x, 185.5, PODERES[p][2], al, 4.5); texto(s, x, 192, '#ffffff', al, Math.min(6, 113 / s.length)); }
     }
   },

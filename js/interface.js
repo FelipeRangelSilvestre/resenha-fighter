@@ -142,7 +142,7 @@ function abreControles(aoFechar) {
 function abreGolpes() {
   // [golpe] vira o botão que a pessoa usa
   const linhas = [['Correr', 'dois toques para a frente. Para trás, dois toques recuam'], ['Defender', 'segure para trás. Abaixe contra rasteira, fique em pé contra voadora'], ['Defesa perfeita', 'aperte para trás na hora exata do golpe'], ['Combo', '[soco] [chute] [magia] em sequência'], ['Gancho', 'baixo + [soco]'], ['Rasteira', 'baixo + [chute]'], ['Magia', '[magia] ou baixo, frente, [soco]'], ['Agarrão', '[agarra] ou [soco] + [chute]. O mesmo comando escapa'], ['Super', '[super] ou [chute] + [magia], com a barra cheia'], ['Em equipe', '[ajuda] chama o parceiro, [troca] põe ele na luta e baixo + [super] ataca junto']];
-  const monta = s => s.split(/\[(\w+)\]/).map((p, k) => k % 2 ? el('kbd', nomeBotao(0, p)) : document.createTextNode(p));
+  const monta = s => s.split(/\[(\w+)\]/).map((p, k) => !(k % 2) ? document.createTextNode(p) : ehToque() ? el('i.desenho', '', { 'data-bt': p, title: NOMES[p], 'aria-label': NOMES[p] }) : el('kbd', nomeBotao(0, p)));
   abre(painel('GOLPES', el('div.dicas.largas', linhas.map(([a, s]) => el('p', [el('b', a + ' '), ...monta(s)]))), el('div.pe', [el('p.desc', ''), ajuda([tVolta(), 'voltar'])])), a => { if (['volta', 'pausa', 'ok', 'soco'].includes(a)) { toca('volta'); fecha(); } });
 }
 
